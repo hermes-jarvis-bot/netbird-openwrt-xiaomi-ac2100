@@ -280,7 +280,7 @@ jobs:
 
           On UBIFS-based Xiaomi AC2100 routers, opkg may reject the package's logical Installed-Size even when compressed physical overlay space is sufficient. After verifying SHA256SUMS and checking `df -h /overlay`, use `opkg --force-space install <matching-ipk>` when the measured physical headroom is sufficient. Do not use this override on a nearly full overlay.
 
-          Releases before package release r2 have a known procd init-script defect. Prefer r2 or later; the fixed script uses CONFIG_TYPE for config_foreach. Legacy users can see the repository README for the two-line temporary repair.
+          Historical releases through NetBird `0.77.0-r1` have a known procd init-script defect. Newer upstream releases may legitimately use package release r1 because the package release counter resets for a new NetBird version; those releases include the current fixed script. Legacy users can see the repository README for the two-line temporary repair.
 
           Verify the selected asset against `SHA256SUMS` before installation.
           EOF
