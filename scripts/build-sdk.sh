@@ -19,8 +19,6 @@ SDK_DIR="$WORK_DIR/$SDK_BASENAME"
 mkdir -p "$WORK_DIR"
 cd "$WORK_DIR"
 
-SDK_PARTIAL="$SDK_ARCHIVE.part"
-
 curl_retry() {
   curl -fL \
     --retry 5 \
@@ -32,15 +30,17 @@ curl_retry() {
 
 download_sdk() {
   local url="$1"
-  if curl_retry --continue-at - -o "$SDK_PARTIAL" "$url"; then
+  local partial="$2"
+  if curl_retry --continue-at - -o "$partial" "$url"; then
     return 0
   fi
   echo "Primary SDK download failed; retrying over HTTP/1.1" >&2
-  curl_retry --http1.1 --continue-at - -o "$SDK_PARTIAL" "$url"
+  curl_retry --http1.1 --continue-at - -o "$partial" "$url"
 }
 
 verify_sdk() {
   local host="$1"
+  local archive="$2"
   local sums_url="${host}/${SDK_PATH}/sha256sums"
   local expected
 
@@ -51,7 +51,7 @@ verify_sdk() {
     return 1
   }
 
-  printf '%s  %s\n' "$expected" "$SDK_ARCHIVE" | sha256sum -c -
+  printf '%s  %s\n' "$expected" "$archive" | sha256sum -c -
 }
 
 if [ ! -f "$SDK_ARCHIVE" ]; then
@@ -59,9 +59,13 @@ if [ ! -f "$SDK_ARCHIVE" ]; then
   SDK_SOURCE_HOST=""
   for host in "${SDK_HOSTS[@]}"; do
     SDK_URL="${host}/${SDK_PATH}/${SDK_ARCHIVE}"
+    host_key="$(printf '%s' "$host" | tr -c '[:alnum:]' '_')"
+    host_partial="${SDK_ARCHIVE}.${host_key}.part"
     echo "Downloading SDK: $SDK_URL"
-    if download_sdk "$SDK_URL" && verify_sdk "$host"; then
+    if download_sdk "$SDK_URL" "$host_partial" && verify_sdk "$host" "$host_partial"; then
       SDK_SOURCE_HOST="$host"
+      mv "$host_partial" "$SDK_ARCHIVE"
+      rm -f "${SDK_ARCHIVE}."*.part 2>/dev/null || true
       downloaded=1
       break
     fi
@@ -71,7 +75,6 @@ if [ ! -f "$SDK_ARCHIVE" ]; then
     echo "Unable to download and verify SDK from any official mirror" >&2
     exit 1
   }
-  mv "$SDK_PARTIAL" "$SDK_ARCHIVE"
 fi
 
 if [ ! -d "$SDK_DIR" ]; then
