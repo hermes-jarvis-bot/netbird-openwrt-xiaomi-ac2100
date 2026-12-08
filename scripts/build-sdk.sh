@@ -17,7 +17,21 @@ cd "$WORK_DIR"
 
 if [ ! -f "$SDK_ARCHIVE" ]; then
   echo "Downloading SDK: $SDK_URL"
-  curl -fL --retry 3 -o "$SDK_ARCHIVE" "$SDK_URL"
+  if ! curl -fL \
+      --retry 5 \
+      --retry-delay 5 \
+      --retry-all-errors \
+      --retry-max-time 300 \
+      -o "$SDK_ARCHIVE" "$SDK_URL"; then
+    echo "Primary SDK download failed; retrying over HTTP/1.1"
+    rm -f "$SDK_ARCHIVE"
+    curl --http1.1 -fL \
+      --retry 5 \
+      --retry-delay 5 \
+      --retry-all-errors \
+      --retry-max-time 300 \
+      -o "$SDK_ARCHIVE" "$SDK_URL"
+  fi
 fi
 
 if [ ! -d "$SDK_DIR" ]; then
