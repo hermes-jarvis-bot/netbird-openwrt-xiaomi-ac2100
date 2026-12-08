@@ -15,23 +15,36 @@ SDK_DIR="$WORK_DIR/$SDK_BASENAME"
 mkdir -p "$WORK_DIR"
 cd "$WORK_DIR"
 
+SDK_PARTIAL="$SDK_ARCHIVE.part"
+
+download_sdk() {
+  local curl_options=(
+    -fL
+    --continue-at -
+    --retry 5
+    --retry-delay 5
+    --retry-all-errors
+    --retry-max-time 300
+    -o "$SDK_PARTIAL"
+    "$SDK_URL"
+  )
+  curl "${curl_options[@]}"
+}
+
 if [ ! -f "$SDK_ARCHIVE" ]; then
   echo "Downloading SDK: $SDK_URL"
-  if ! curl -fL \
-      --retry 5 \
-      --retry-delay 5 \
-      --retry-all-errors \
-      --retry-max-time 300 \
-      -o "$SDK_ARCHIVE" "$SDK_URL"; then
+  if ! download_sdk; then
     echo "Primary SDK download failed; retrying over HTTP/1.1"
-    rm -f "$SDK_ARCHIVE"
-    curl --http1.1 -fL \
+    curl --http1.1 \
+      -fL \
+      --continue-at - \
       --retry 5 \
       --retry-delay 5 \
       --retry-all-errors \
       --retry-max-time 300 \
-      -o "$SDK_ARCHIVE" "$SDK_URL"
+      -o "$SDK_PARTIAL" "$SDK_URL"
   fi
+  mv "$SDK_PARTIAL" "$SDK_ARCHIVE"
 fi
 
 if [ ! -d "$SDK_DIR" ]; then
