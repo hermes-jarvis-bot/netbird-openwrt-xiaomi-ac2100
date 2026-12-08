@@ -9,7 +9,11 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK_DIR="${WORK_DIR:-$ROOT_DIR/build}"
 SDK_BASENAME="${SDK_BASENAME:-openwrt-sdk-${OPENWRT_VERSION}-${TARGET}-${SUBTARGET}_gcc-13.3.0_musl.Linux-x86_64}"
 SDK_ARCHIVE="${SDK_BASENAME}.tar.zst"
-SDK_URL="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/${TARGET}/${SUBTARGET}/${SDK_ARCHIVE}"
+SDK_PATH="releases/${OPENWRT_VERSION}/targets/${TARGET}/${SUBTARGET}"
+SDK_HOSTS=(
+  "https://downloads.openwrt.org"
+  "https://openwrt.tetaneutral.net"
+)
 SDK_DIR="$WORK_DIR/$SDK_BASENAME"
 
 mkdir -p "$WORK_DIR"
@@ -17,33 +21,56 @@ cd "$WORK_DIR"
 
 SDK_PARTIAL="$SDK_ARCHIVE.part"
 
+curl_retry() {
+  curl -fL \
+    --retry 5 \
+    --retry-delay 5 \
+    --retry-all-errors \
+    --retry-max-time 300 \
+    "$@"
+}
+
 download_sdk() {
-  local curl_options=(
-    -fL
-    --continue-at -
-    --retry 5
-    --retry-delay 5
-    --retry-all-errors
-    --retry-max-time 300
-    -o "$SDK_PARTIAL"
-    "$SDK_URL"
-  )
-  curl "${curl_options[@]}"
+  local url="$1"
+  if curl_retry --continue-at - -o "$SDK_PARTIAL" "$url"; then
+    return 0
+  fi
+  echo "Primary SDK download failed; retrying over HTTP/1.1" >&2
+  curl_retry --http1.1 --continue-at - -o "$SDK_PARTIAL" "$url"
+}
+
+verify_sdk() {
+  local host="$1"
+  local sums_url="${host}/${SDK_PATH}/sha256sums"
+  local expected
+
+  expected="$(curl_retry -sS "$sums_url" | awk -v name="$SDK_ARCHIVE" \
+    '{ file = $2; sub(/^\*/, "", file); sub(/^\.\//, "", file); if (file == name) { print $1; exit } }')"
+  [ -n "$expected" ] || {
+    echo "SDK checksum entry not found: $sums_url" >&2
+    return 1
+  }
+
+  printf '%s  %s\n' "$expected" "$SDK_ARCHIVE" | sha256sum -c -
 }
 
 if [ ! -f "$SDK_ARCHIVE" ]; then
-  echo "Downloading SDK: $SDK_URL"
-  if ! download_sdk; then
-    echo "Primary SDK download failed; retrying over HTTP/1.1"
-    curl --http1.1 \
-      -fL \
-      --continue-at - \
-      --retry 5 \
-      --retry-delay 5 \
-      --retry-all-errors \
-      --retry-max-time 300 \
-      -o "$SDK_PARTIAL" "$SDK_URL"
-  fi
+  downloaded=0
+  SDK_SOURCE_HOST=""
+  for host in "${SDK_HOSTS[@]}"; do
+    SDK_URL="${host}/${SDK_PATH}/${SDK_ARCHIVE}"
+    echo "Downloading SDK: $SDK_URL"
+    if download_sdk "$SDK_URL" && verify_sdk "$host"; then
+      SDK_SOURCE_HOST="$host"
+      downloaded=1
+      break
+    fi
+    echo "SDK download or checksum failed on $host; trying next official mirror" >&2
+  done
+  [ "$downloaded" = "1" ] || {
+    echo "Unable to download and verify SDK from any official mirror" >&2
+    exit 1
+  }
   mv "$SDK_PARTIAL" "$SDK_ARCHIVE"
 fi
 
