@@ -1,12 +1,12 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=netbird
-PKG_VERSION:=0.86.0
+PKG_VERSION:=0.86.1
 PKG_RELEASE:=1
 
 PKG_SOURCE:=$(PKG_NAME)_$(PKG_VERSION)_linux_mipsle_softfloat.tar.gz
 PKG_SOURCE_URL:=https://github.com/netbirdio/netbird/releases/download/v$(PKG_VERSION)
-PKG_HASH:=b776a23c2d20ee11a58cf4a05bedfff2ef55cb5839c066f1fc7e8329b93dc68e
+PKG_HASH:=a0e1bc63820d60c264a237c1fb432248cdcd43aeb8df0662698d6a11c1dbcf32
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
 PKG_LICENSE:=BSD-3-Clause
